@@ -1,131 +1,95 @@
 # Student Profiling App
 
-A React Native (Expo) app where a student logs in and sees their own profile. The app talks to a PHP API, and the PHP API uses **mysqli** to read a MySQL database in XAMPP.
+A React Native (Expo) app where a student logs in and sees their own profile. The app talks to a PHP API in XAMPP, and the API reads the MySQL database with **mysqli**.
 
 ```
 Expo app (phone)  --fetch-->  PHP API (XAMPP htdocs)  --mysqli-->  MySQL database
 ```
 
-The app **cannot** connect to MySQL directly. It always goes through the PHP files.
-
----
-
-## Two separate projects
-
-This system is made of **two separate projects** in two different places on your PC:
-
-| Project | Where it goes | Repo |
-|---|---|---|
-| **PHP API** (login, database) | Inside `C:\xampp\htdocs\`, because Apache only runs PHP from there | [adet-final-project-api](https://github.com/gebeOCC/adet-final-project-api) |
-| **Expo app** (this repo) | Anywhere else on your PC. It runs with `npx expo start` | [adet-final-project-template](https://github.com/gebeOCC/adet-final-project-template) |
-
-**The only link between the two is `API_URL` in `src/config.ts`.** It tells the app where the PHP API is.
-
-Everything about PHP and the database (the files, the endpoints, the tables, and how to use your own database) is explained in the **[API README](https://github.com/gebeOCC/adet-final-project-api#readme)**. This README is about the app.
-
-### This app's folders
-
-```
-Adet Final Project Template\
-├── src\
-│   ├── config.ts                ← API_URL: the address of the PHP API
-│   └── app\                     ← every file here is a screen
-│       ├── _layout.tsx          ← main navigator (Stack)
-│       ├── index.tsx            ← Login screen (first screen)
-│       └── (tabs)\              ← screens with the bottom tab bar
-│           ├── _layout.tsx      ← the tab bar + login guard (no token → back to login)
-│           ├── profile.tsx      ← Profile tab + Logout button
-│           ├── tab-one.tsx      ← empty tab (put your own content here)
-│           └── tab-two.tsx      ← empty tab (put your own content here)
-├── assets\                      ← app icon and splash images
-└── package.json                 ← list of installed packages
-```
-
-### Things to know about `src/app`
-
-- **Every file is a screen**, and the file name is its address. `profile.tsx` is `/profile`.
-- **`_layout.tsx` is not a screen.** It decides how the screens in that folder are shown (stack, tabs, and so on).
-- **A folder in parentheses, like `(tabs)`, is a group.** It holds screens that share a layout, but its name is **not** part of the address. `(tabs)/profile.tsx` is `/profile`.
-- **All tabs are protected.** `(tabs)/_layout.tsx` checks for a saved login token first. Without one, it sends the user back to the login screen. Any tab you add to `(tabs)/` is protected automatically, so you don't need to check the login in every screen.
-
-  This only checks that the phone **has** a token. The server decides if it's still valid: when an API call answers **401**, remove the token and go back to login, like `profile.tsx` does.
+This README explains **how login works** and **how the screens are protected**. Everything about PHP and the database is in the **[API README](https://github.com/gebeOCC/adet-final-project-api#readme)**.
 
 ---
 
 ## Setup
 
-### 1. Set up the PHP API first
+1. Set up the PHP API first: follow the **[API setup](https://github.com/gebeOCC/adet-final-project-api#setup)**.
+2. In `src/config.ts`, change the IP to **your** PC's IP address (run `ipconfig` and look for **IPv4 Address** under **Wi-Fi**):
 
-Follow the **[API setup](https://github.com/gebeOCC/adet-final-project-api#setup)**: start XAMPP, clone the API into `htdocs`, and import the sample database. In short:
+   ```ts
+   export const API_URL = "http://192.168.10.60/Student%20profiling/api";
+   ```
 
-```powershell
-git clone https://github.com/gebeOCC/adet-final-project-api.git "C:\xampp\htdocs\Student profiling"
-```
+   Don't use `localhost`. On a phone, `localhost` means the phone itself, not your PC.
 
-Then import `student_profiling.sql` in phpMyAdmin. It gives you 5 sample students. **All of them use the password `password123`:**
+3. Run the app, then scan the QR code with **Expo Go**. Your phone and PC must be on the **same Wi-Fi**.
 
-| Username | Name |
-|---|---|
-| `juan` | Juan Dela Cruz |
-| `maria` | Maria Santos |
-| `angela` | Angela Reyes |
-| `mark` | Mark Villanueva |
-| `kristine` | Kristine Bautista |
+   ```powershell
+   npm install
+   npx expo start
+   ```
 
-You can log in with the username **or** the email (for example `juan@example.com`).
-
-### 2. Set your PC's IP address in the app
-
-Open `src/config.ts`:
-
-```ts
-export const API_URL = "http://192.168.10.60/Student%20profiling/api";
-```
-
-Change `192.168.10.60` to **your** PC's IP address:
-
-1. Open PowerShell and run `ipconfig`.
-2. Find **IPv4 Address** under your **Wi-Fi** adapter (for example `192.168.1.15`).
-
-| Where you run the app | `API_URL` |
-|---|---|
-| Real phone with Expo Go | `http://<your-pc-ip>/Student%20profiling/api` |
-| Android emulator | `http://10.0.2.2/Student%20profiling/api` |
-
-> ⚠️ Don't use `localhost` for a phone. On a phone, `localhost` means the phone itself, not your PC.
-
-`%20` is how a space is written in a web address. It's there because the folder name is `Student profiling`.
-
-### 3. Run the app
-
-```powershell
-npm install
-npx expo start
-```
-
-Scan the QR code with **Expo Go** on your phone. Your phone and PC must be on the **same Wi-Fi**.
+4. Log in as **`juan`** with the password **`password123`**.
 
 ---
 
-## How login works in the app
+## The screens
 
-1. **Login screen (`index.tsx`)** sends the username and password to `mobile_login.php`.
-2. If the password is right, the API sends back a **token** (a long secret code). The app saves it with `AsyncStorage` and opens the Profile tab.
-3. **Profile (`profile.tsx`)** sends the token to `me.php`, which answers with **who is logged in**.
-4. **Logout** calls `logout.php` (which deletes the token on the server), removes the saved token, and goes back to the login screen.
+```
+src\app\
+├── _layout.tsx          ← main navigator
+├── index.tsx            ← Login screen        (public: anyone can open it)
+└── (tabs)\
+    ├── _layout.tsx      ← tab bar + LOGIN GUARD
+    ├── profile.tsx      ← Profile + Logout     (protected)
+    ├── tab-one.tsx      ← empty tab            (protected)
+    └── tab-two.tsx      ← empty tab            (protected)
+```
 
-When the app opens again, it already has a saved token, so it skips the login screen.
+- Every file in `src/app` is a screen. `index.tsx` is `/`, `profile.tsx` is `/profile`.
+- `(tabs)` is a **group**: its name is not part of the address, but all screens inside it share `(tabs)/_layout.tsx`. That is where the login guard is.
 
-(How the API checks the token is explained in the [API README](https://github.com/gebeOCC/adet-final-project-api#how-the-token-works).)
+---
 
-### Save the token after login
+## How token login works
 
-From `src/app/index.tsx`:
+The app doesn't keep a "session" like a website. Instead, the server gives the app a **token**: a long secret code that means *"this is Juan"*.
+
+1. **Log in.** The app sends the username and password to `mobile_login.php`.
+2. **Get a token.** If the password is right, the API makes a new token, saves it in the `user_tokens` table, and sends it back.
+3. **Save the token.** The app saves it on the phone with `AsyncStorage`. Now the app "remembers" that you are logged in, even after you close it.
+4. **Use the token.** Every request that needs to know **who** you are sends the token in a header: `Authorization: Bearer <token>`. The API looks it up in `user_tokens` and finds the user.
+5. **Log out.** The app calls `logout.php` (the token is deleted on the server) and removes the token from the phone.
+
+Each login makes its own token, so you can be logged in on several phones at once. A token expires after 30 days.
+
+(How the API side works is in the [API README](https://github.com/gebeOCC/adet-final-project-api#how-the-token-works).)
+
+---
+
+## The login screen (`src/app/index.tsx`)
+
+### If you are already logged in, skip the login screen
+
+When the screen opens, it checks if a token is saved. If yes, it goes straight to the Profile tab:
 
 ```tsx
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { API_URL } from "@/config";
+// If already logged in before, go straight to the tabs
+useEffect(() => {
+  AsyncStorage.getItem("token").then((token) => {
+    if (token) {
+      router.replace("/profile");
+    } else {
+      setChecking(false);
+    }
+  });
+}, []);
+```
 
+### Logging in
+
+When you press **Login**, it sends the username and password to the API. If they are right, it saves the token and opens the Profile tab:
+
+```tsx
 const response = await fetch(`${API_URL}/mobile_login.php`, {
   method: "POST",
   headers: { "Content-Type": "application/json" },
@@ -134,16 +98,59 @@ const response = await fetch(`${API_URL}/mobile_login.php`, {
 const data = await response.json();
 
 if (data.success) {
-  await AsyncStorage.setItem("token", data.token);   // remember it
+  // Save the token so the app remembers who is logged in
+  await AsyncStorage.setItem("token", data.token);
   router.replace("/profile");
 } else {
-  setError(data.message);                             // e.g. "Invalid username or password"
+  setError(data.message);   // e.g. "Invalid username or password"
 }
 ```
 
-### Send the token from any screen
+`router.replace` (not `router.push`) **replaces** the login screen, so pressing Back doesn't return to it.
 
-Every request that needs to know **who** is logged in sends the token in the `Authorization` header. This is the pattern `profile.tsx` uses:
+---
+
+## How the screens are protected
+
+There are two checks: one **on the phone** and one **on the server**.
+
+### Check 1: the login guard (`src/app/(tabs)/_layout.tsx`)
+
+Before any tab is shown, the guard checks if a token is saved on the phone. No token → back to the login screen.
+
+```tsx
+// null = still checking, true = has a token, false = not logged in
+const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
+
+// Guard: every tab in this folder needs a saved login token
+useEffect(() => {
+  AsyncStorage.getItem("token").then((token) => {
+    setLoggedIn(token !== null);
+  });
+}, []);
+
+if (loggedIn === null) {
+  return (
+    <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+      <ActivityIndicator size="large" />
+    </View>
+  );
+}
+
+if (!loggedIn) {
+  return <Redirect href="/" />; // back to the login screen
+}
+```
+
+`AsyncStorage.getItem` takes a moment, so `loggedIn` starts as `null` and the guard shows a spinner until it knows.
+
+Because the guard is in the `(tabs)` layout, it protects **every** screen in `(tabs)/`, including the ones you add later. You don't need to check the login in each screen.
+
+### Check 2: the server (`src/app/(tabs)/profile.tsx`)
+
+The guard only knows the phone **has** a token. It doesn't know if the token is still valid (it may have expired, or been deleted). Only the server knows that.
+
+So when a screen calls the API with the token, it checks the answer. **401** means the server doesn't accept the token: remove it and go back to login.
 
 ```tsx
 const token = await AsyncStorage.getItem("token");
@@ -161,98 +168,54 @@ if (response.status === 401) {
 
 const data = await response.json();
 if (data.success) {
-  console.log("Logged in as", data.profile.first_name);
+  setStudent(data.profile);
 } else {
   // Any other error (database down, wrong query...): show it, stay logged in
   setError(data.message);
 }
 ```
 
-Only log the user out on **401**. Other errors (like *"Database connection failed"*) are server problems, so show the message instead.
+Only log out on **401**. Other errors (like *"Database connection failed"*) are server problems, not login problems, so show the message instead.
 
----
-
-## Using your own database
-
-When you switch the API to your own database (see the [API README](https://github.com/gebeOCC/adet-final-project-api#using-your-own-database) for the PHP and SQL steps), the app needs one change:
-
-**Show your own columns in `src/app/(tabs)/profile.tsx`.**
-
-1. Update the `type Student = { ... }` list at the top of the file to match the columns `me.php` sends back.
-2. Change the fields shown on screen. For example, if your column is `fname`, change `student.first_name` to `student.fname`.
-
-The login screen doesn't need any change, because `mobile_login.php` only sends back a token.
-
----
-
-## Making your own screens
-
-### Add a new tab
-
-1. Create a file in `src/app/(tabs)/`, for example `grades.tsx`.
-2. Add it to the tab bar in `src/app/(tabs)/_layout.tsx`:
+### Logging out (`src/app/(tabs)/profile.tsx`)
 
 ```tsx
-<Tabs.Screen
-  name="grades"
-  options={{
-    title: "Grades",
-    tabBarIcon: ({ focused, size }) => (
-      <Ionicons name="school" size={size} color={focused ? ACTIVE : INACTIVE} />
-    ),
-  }}
-/>
-```
+async function handleLogout() {
+  const token = await AsyncStorage.getItem("token");
 
-Icon names: https://icons.expo.fyi (choose **Ionicons**).
+  try {
+    await fetch(`${API_URL}/logout.php`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    // Even if the server can't be reached, still log out on this phone
+  }
 
-The new tab is protected by the login guard automatically. To load the logged-in user's data in it, use the pattern from [Send the token from any screen](#send-the-token-from-any-screen) with your own PHP endpoint (see [Making your own endpoint](https://github.com/gebeOCC/adet-final-project-api#making-your-own-endpoint-for-logged-in-users) in the API README).
-
-### A register screen
-
-The API has `mobile_register.php` for creating accounts. Calling it from a screen:
-
-```tsx
-const response = await fetch(`${API_URL}/mobile_register.php`, {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ username: username, email: email, password: password }),
-});
-const data = await response.json();
-
-if (data.success) {
-  router.replace("/");          // back to the login screen
-} else {
-  setError(data.message);       // e.g. "Username or email is already taken"
+  await AsyncStorage.removeItem("token");
+  router.replace("/");
 }
 ```
 
-A register screen must be reachable **without** logging in, so put it next to `index.tsx` (for example `src/app/register.tsx`), **not** inside `(tabs)/`.
+### What happens when...
 
-A new account has a login but no profile row yet, so its Profile tab shows "No profile yet".
+| Situation | What the user sees |
+|---|---|
+| App opens, no token saved | Login screen |
+| App opens, token saved | Goes straight to the Profile tab |
+| Someone opens `/profile` without a token | The guard sends them to the login screen |
+| Token saved, but expired or deleted on the server | `me.php` answers 401 → token removed → login screen |
+| Token is fine, but the database has a problem | The error message is shown, the user stays logged in |
+| User presses Logout | Token deleted on the server and the phone → login screen |
 
----
+### Adding your own screens
 
-## Building an APK
+| You want... | Put the file in... | Example |
+|---|---|---|
+| A screen only for logged-in users | `src/app/(tabs)/` (then add it to the tab bar in `(tabs)/_layout.tsx`) | `(tabs)/grades.tsx` |
+| A screen anyone can open | `src/app/`, next to `index.tsx` | `register.tsx` |
 
-Android blocks plain `http://` addresses in installed apps (APKs) by default, and our XAMPP API uses `http://`. Expo Go allows it, so login works while you develop. But in an APK it would fail with "Cannot connect to the server".
-
-This project already allows it in `app.json`:
-
-```json
-[
-  "expo-build-properties",
-  {
-    "android": {
-      "usesCleartextTraffic": true
-    }
-  }
-]
-```
-
-Keep this when you build your APK. Also remember:
-- The APK uses the `API_URL` it was **built** with, so set the right IP in `src/config.ts` **before** building.
-- The PC running XAMPP must be on, and on the same Wi-Fi as the phone.
+A protected screen that loads the user's data should send the token and handle **401** exactly like [Check 2](#check-2-the-server-srcapptabsprofiletsx). For the PHP side, see [Making your own endpoint](https://github.com/gebeOCC/adet-final-project-api#making-your-own-endpoint-for-logged-in-users).
 
 ---
 
@@ -260,13 +223,9 @@ Keep this when you build your APK. Also remember:
 
 | Problem | Fix |
 |---|---|
-| "Cannot connect to the server" | Is Apache running? Is the IP in `src/config.ts` correct? Are your phone and PC on the same Wi-Fi? Try opening the `me.php` link in your **phone's** browser. |
-| Works on PC but not on phone | Windows Firewall may be blocking Apache. Allow **Apache HTTP Server** in Windows Defender Firewall for **Private networks**. |
-| Works in Expo Go but not in the APK | Keep `usesCleartextTraffic` in `app.json`, and check the IP in `src/config.ts` before building. See [Building an APK](#building-an-apk). |
-| Profile says "Something went wrong" | The message comes from the API (e.g. *"Database connection failed"* or *"Query failed in ..."*). Fix it on the PHP side. See the [API troubleshooting](https://github.com/gebeOCC/adet-final-project-api#troubleshooting). |
-| Profile says "No profile yet" | The account has a login but no row in your profile table. Add one for that user's id. |
-| "Invalid username or password" | Check the password. With your own database, passwords must be hashed. See the [API README](https://github.com/gebeOCC/adet-final-project-api#step-5-make-sure-passwords-are-hashed). |
-| Logged in, then sent back to login | Your token was deleted or expired. Log in again. |
-| Changes in code don't show | Stop the server and run `npx expo start --clear`. |
-
-For other API or database errors, see the [API troubleshooting](https://github.com/gebeOCC/adet-final-project-api#troubleshooting).
+| "Cannot connect to the server" | Is Apache running? Is the IP in `src/config.ts` correct? Are your phone and PC on the same Wi-Fi? If it works on PC but not on the phone, allow **Apache HTTP Server** in Windows Defender Firewall. |
+| "Invalid username or password" | Check the password. With your own database, passwords must be hashed (see the [API README](https://github.com/gebeOCC/adet-final-project-api#step-4-make-sure-passwords-are-hashed)). |
+| Logged in, then sent back to login | Your token expired or was deleted. Log in again. |
+| Profile says "Something went wrong" | The message comes from the API. Fix it on the PHP side (see the [API troubleshooting](https://github.com/gebeOCC/adet-final-project-api#troubleshooting)). |
+| Works in Expo Go but not in an APK | Keep `usesCleartextTraffic` in `app.json`, and set the right IP in `src/config.ts` **before** building. |
+| Code changes don't show | Stop the server and run `npx expo start --clear`. |
