@@ -32,6 +32,7 @@ type Student = {
 export default function ProfileScreen() {
   const [student, setStudent] = useState<Student | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   // Load the logged-in student's profile when the screen opens
   useEffect(() => {
@@ -46,17 +47,23 @@ export default function ProfileScreen() {
         const response = await fetch(`${API_URL}/me.php`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        const data = await response.json();
 
+        // 401 = token expired or logged out on the server: go back to login
+        if (response.status === 401) {
+          await AsyncStorage.removeItem("token");
+          router.replace("/");
+          return;
+        }
+
+        const data = await response.json();
         if (data.success) {
           setStudent(data.profile);
         } else {
-          // Token expired or logged out on the server: go back to login
-          await AsyncStorage.removeItem("token");
-          router.replace("/");
+          // Any other error (database down, wrong query...): show it, stay logged in
+          setError(data.message);
         }
       } catch {
-        alert("Cannot connect to the server. Is XAMPP running?");
+        setError("Cannot connect to the server. Is XAMPP running?");
       } finally {
         setLoading(false);
       }
@@ -85,6 +92,18 @@ export default function ProfileScreen() {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" />
+      </View>
+    );
+  }
+
+  if (error !== "") {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.name}>Something went wrong</Text>
+        <Text style={styles.errorText}>{error}</Text>
+        <Pressable style={styles.logoutButton} onPress={handleLogout}>
+          <Text style={styles.logoutText}>Logout</Text>
+        </Pressable>
       </View>
     );
   }
@@ -191,6 +210,12 @@ const styles = StyleSheet.create({
   },
   gray: {
     color: "#666",
+  },
+  errorText: {
+    color: "red",
+    textAlign: "center",
+    marginTop: 8,
+    paddingHorizontal: 24,
   },
   section: {
     fontSize: 13,
