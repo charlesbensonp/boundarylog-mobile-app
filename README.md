@@ -16,6 +16,8 @@ This system is made of **two separate projects** in two different places on your
 
 ### 1. PHP API, inside XAMPP's `htdocs`
 
+Repo: **https://github.com/gebeOCC/adet-final-project-api**
+
 ```
 C:\xampp\htdocs\Student profiling\
 ├── student_profiling.sql    ← creates the database, tables and 5 sample students
@@ -71,7 +73,13 @@ Open the XAMPP Control Panel and start **Apache** and **MySQL**.
 
 ### 2. Put the PHP API in `htdocs`
 
-Create `C:\xampp\htdocs\Student profiling\api\` and put the PHP files in it. You can get the folder from your teacher, or create the files yourself from the code in [Sample PHP login API](#sample-php-login-api) below.
+Clone the API repo into XAMPP's `htdocs`:
+
+```powershell
+git clone https://github.com/gebeOCC/adet-final-project-api.git "C:\xampp\htdocs\Student profiling"
+```
+
+(No git? On the [API repo](https://github.com/gebeOCC/adet-final-project-api) page, click **Code → Download ZIP**, extract it, and rename the folder to `Student profiling` inside `C:\xampp\htdocs\`.)
 
 To check it, open http://localhost/Student%20profiling/api/me.php in your browser. You should see:
 
@@ -316,7 +324,7 @@ PHP sessions use browser cookies, and those don't work reliably in a phone app. 
 
 ## Sample PHP login API
 
-These are the files in `C:\xampp\htdocs\Student profiling\api\`.
+These are the files in `C:\xampp\htdocs\Student profiling\api\`, from the [API repo](https://github.com/gebeOCC/adet-final-project-api). This section walks through the important parts so you understand how they work.
 
 ### `db.php`: connection and helpers
 
