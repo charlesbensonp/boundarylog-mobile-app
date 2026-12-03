@@ -40,7 +40,7 @@ Adet Final Project Template\
 │       ├── _layout.tsx          ← main navigator (Stack)
 │       ├── index.tsx            ← Login screen (first screen)
 │       └── (tabs)\              ← screens with the bottom tab bar
-│           ├── _layout.tsx      ← the tab bar: which tabs, titles, icons
+│           ├── _layout.tsx      ← the tab bar + login guard (no token → back to login)
 │           ├── profile.tsx      ← Profile tab + Logout button
 │           ├── tab-one.tsx      ← empty tab (put your own content here)
 │           └── tab-two.tsx      ← empty tab (put your own content here)
@@ -57,6 +57,9 @@ It does **not** go in `htdocs`. It runs with `npx expo start`.
 - **Every file is a screen**, and the file name is its address. `profile.tsx` is `/profile`.
 - **`_layout.tsx` is not a screen.** It decides how the screens in that folder are shown (stack, tabs, and so on).
 - **A folder in parentheses, like `(tabs)`, is a group.** It holds screens that share a layout, but its name is **not** part of the address. `(tabs)/profile.tsx` is `/profile`.
+- **All tabs are protected.** `(tabs)/_layout.tsx` checks for a saved login token first. Without one, it sends the user back to the login screen. Any tab you add to `(tabs)/` is protected automatically, so you don't need to check the login in every screen.
+
+  This only checks that the phone **has** a token. The server decides if it's still valid: when an API call answers **401**, remove the token and go back to login, like `profile.tsx` does.
 
 ---
 
