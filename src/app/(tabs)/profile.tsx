@@ -1,3 +1,6 @@
+import { API_URL } from "@/config";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -7,100 +10,105 @@ import {
   Text,
   View,
 } from "react-native";
-import { router } from "expo-router";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { API_URL } from "@/config";
 
-type Student = {
-  student_no: string;
-  first_name: string;
-  middle_name: string | null;
-  last_name: string;
-  sex: string;
-  birthdate: string;
-  contact_no: string | null;
-  address: string | null;
-  course: string;
-  year_level: number;
-  section: string | null;
-  guardian_name: string | null;
-  guardian_contact: string | null;
+type User = {
+  id: number;
   username: string;
-  email: string;
+  role: string;
+  driver_id: number | null;
+  full_name: string | null;
 };
 
 export default function ProfileScreen() {
-  const [student, setStudent] = useState<Student | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [unit, setUnit] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState("");
 
-  // Load the logged-in student's profile when the screen opens
   useEffect(() => {
-    async function loadProfile() {
+    loadProfile();
+  }, []);
+
+  async function loadProfile() {
+    try {
       const token = await AsyncStorage.getItem("token");
+
       if (!token) {
         router.replace("/");
         return;
       }
 
-      try {
-        const response = await fetch(`${API_URL}/me.php`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+      const headers = {
+        Authorization: `Bearer ${token}`,
+      };
 
-        // 401 = token expired or logged out on the server: go back to login
-        if (response.status === 401) {
-          await AsyncStorage.removeItem("token");
-          router.replace("/");
-          return;
-        }
+      const [userRes, unitRes] = await Promise.all([
+        fetch(`${API_URL}/me.php`, { headers }),
+        fetch(`${API_URL}/units.php`, { headers }),
+      ]);
 
-        const data = await response.json();
-        if (data.success) {
-          setStudent(data.profile);
-        } else {
-          // Any other error (database down, wrong query...): show it, stay logged in
-          setError(data.message);
-        }
-      } catch {
-        setError("Cannot connect to the server. Is XAMPP running?");
-      } finally {
-        setLoading(false);
+      if (userRes.status === 401) {
+        await AsyncStorage.multiRemove(["token", "user"]);
+        router.replace("/");
+        return;
       }
-    }
 
-    loadProfile();
-  }, []);
+      const userData = await userRes.json();
+      const unitData = await unitRes.json();
+
+      if (!userData.success) {
+        throw new Error(userData.message || "Unable to load profile.");
+      }
+
+      setUser(userData.user);
+
+      if (unitData.success && unitData.units?.length > 0) {
+        setUnit(unitData.units[0].body_number);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   async function handleLogout() {
+    setLoggingOut(true);
+
     const token = await AsyncStorage.getItem("token");
 
     try {
-      await fetch(`${API_URL}/logout.php`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      if (token) {
+        await fetch(`${API_URL}/logout.php`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+      }
     } catch {
-      // Even if the server can't be reached, still log out on this phone
+      // Still clear the local session if the server is unreachable.
     }
 
-    await AsyncStorage.removeItem("token");
+    await AsyncStorage.multiRemove(["token", "user"]);
     router.replace("/");
   }
 
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" />
+        <ActivityIndicator size="large" color="#208AEF" />
+        <Text style={styles.gray}>Loading profile...</Text>
       </View>
     );
   }
 
-  if (error !== "") {
+  if (error || !user) {
     return (
       <View style={styles.center}>
-        <Text style={styles.name}>Something went wrong</Text>
-        <Text style={styles.errorText}>{error}</Text>
+        <Text style={styles.name}>Unable to load profile</Text>
+        <Text style={styles.error}>{error || "User not found."}</Text>
         <Pressable style={styles.logoutButton} onPress={handleLogout}>
           <Text style={styles.logoutText}>Logout</Text>
         </Pressable>
@@ -108,69 +116,69 @@ export default function ProfileScreen() {
     );
   }
 
-  // Logged in, but this account has no row in the students table yet
-  // (for example, a newly registered account)
-  if (!student) {
-    return (
-      <View style={styles.center}>
-        <Text style={styles.name}>No profile yet</Text>
-        <Text style={styles.gray}>This account has no student profile.</Text>
-        <Pressable style={styles.logoutButton} onPress={handleLogout}>
-          <Text style={styles.logoutText}>Logout</Text>
-        </Pressable>
-      </View>
-    );
-  }
+  const displayName = user.full_name || user.username;
+
+  const initials = displayName
+    .split(" ")
+    .filter(Boolean)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <View style={styles.header}>
         <View style={styles.avatar}>
-          <Text style={styles.avatarText}>
-            {student.first_name[0]}
-            {student.last_name[0]}
-          </Text>
+          <Text style={styles.avatarText}>{initials}</Text>
         </View>
-        <Text style={styles.name}>
-          {student.first_name} {student.middle_name} {student.last_name}
-        </Text>
-        <Text style={styles.gray}>{student.student_no}</Text>
+
+        <Text style={styles.name}>{displayName}</Text>
+        <Text style={styles.gray}>@{user.username}</Text>
+
+        <View style={styles.roleBadge}>
+          <Text style={styles.roleText}>{user.role.toUpperCase()}</Text>
+        </View>
       </View>
 
-      <Text style={styles.section}>ACADEMIC</Text>
+      <Text style={styles.section}>ACCOUNT INFORMATION</Text>
+
       <View style={styles.card}>
-        <Text style={styles.label}>Course</Text>
-        <Text style={styles.value}>{student.course}</Text>
-        <Text style={styles.label}>Year & Section</Text>
+        <Text style={styles.label}>User ID</Text>
+        <Text style={styles.value}>{user.id}</Text>
+
+        <Text style={styles.label}>Username</Text>
+        <Text style={styles.value}>{user.username}</Text>
+
+        <Text style={styles.label}>Account Role</Text>
         <Text style={styles.value}>
-          {student.year_level} - {student.section}
+          {user.role === "operator" ? "Operator" : "Driver"}
         </Text>
       </View>
 
-      <Text style={styles.section}>PERSONAL</Text>
-      <View style={styles.card}>
-        <Text style={styles.label}>Sex</Text>
-        <Text style={styles.value}>{student.sex}</Text>
-        <Text style={styles.label}>Birthdate</Text>
-        <Text style={styles.value}>{student.birthdate}</Text>
-        <Text style={styles.label}>Contact No.</Text>
-        <Text style={styles.value}>{student.contact_no}</Text>
-        <Text style={styles.label}>Email</Text>
-        <Text style={styles.value}>{student.email}</Text>
-        <Text style={styles.label}>Address</Text>
-        <Text style={styles.value}>{student.address}</Text>
-      </View>
+      {user.role === "driver" && (
+        <>
+          <Text style={styles.section}>TRICYCLE INFORMATION</Text>
+          <View style={styles.card}>
+            <Text style={styles.label}>Driver Name</Text>
+            <Text style={styles.value}>{displayName}</Text>
 
-      <Text style={styles.section}>GUARDIAN</Text>
-      <View style={styles.card}>
-        <Text style={styles.label}>Name</Text>
-        <Text style={styles.value}>{student.guardian_name}</Text>
-        <Text style={styles.label}>Contact No.</Text>
-        <Text style={styles.value}>{student.guardian_contact}</Text>
-      </View>
+            <Text style={styles.label}>Assigned Unit</Text>
+            <Text style={styles.value}>{unit || "No unit assigned"}</Text>
+          </View>
+        </>
+      )}
 
-      <Pressable style={styles.logoutButton} onPress={handleLogout}>
-        <Text style={styles.logoutText}>Logout</Text>
+      <Pressable
+        style={styles.logoutButton}
+        onPress={handleLogout}
+        disabled={loggingOut}
+      >
+        {loggingOut ? (
+          <ActivityIndicator color="red" />
+        ) : (
+          <Text style={styles.logoutText}>Logout</Text>
+        )}
       </Pressable>
     </ScrollView>
   );
@@ -181,23 +189,26 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
+    padding: 24,
   },
   container: {
+    flexGrow: 1,
     padding: 20,
-    backgroundColor: "#f5f5f5",
+    backgroundColor: "#F4F6F8",
   },
   header: {
     alignItems: "center",
-    marginBottom: 20,
+    marginTop: 25,
+    marginBottom: 25,
   },
   avatar: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+    width: 85,
+    height: 85,
+    borderRadius: 43,
     backgroundColor: "#208AEF",
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 10,
+    marginBottom: 12,
   },
   avatarText: {
     color: "#fff",
@@ -205,45 +216,63 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
   },
   name: {
-    fontSize: 22,
+    fontSize: 23,
     fontWeight: "bold",
+    color: "#222",
   },
   gray: {
     color: "#666",
+    marginTop: 4,
   },
-  errorText: {
-    color: "red",
-    textAlign: "center",
-    marginTop: 8,
-    paddingHorizontal: 24,
+  roleBadge: {
+    backgroundColor: "#DCEEFF",
+    paddingHorizontal: 16,
+    paddingVertical: 7,
+    borderRadius: 20,
+    marginTop: 12,
+  },
+  roleText: {
+    color: "#208AEF",
+    fontWeight: "bold",
+    fontSize: 12,
   },
   section: {
     fontSize: 13,
     fontWeight: "bold",
     color: "#666",
     marginTop: 12,
-    marginBottom: 6,
+    marginBottom: 8,
   },
   card: {
     backgroundColor: "#fff",
-    borderRadius: 10,
-    padding: 14,
+    borderRadius: 12,
+    padding: 18,
+    marginBottom: 12,
   },
   label: {
     fontSize: 12,
     color: "#888",
-    marginTop: 6,
+    marginTop: 8,
   },
   value: {
     fontSize: 16,
+    color: "#222",
+    fontWeight: "500",
+    marginBottom: 5,
+  },
+  error: {
+    color: "red",
+    textAlign: "center",
+    marginTop: 8,
   },
   logoutButton: {
-    marginTop: 24,
-    padding: 14,
-    borderRadius: 8,
+    marginTop: 25,
+    padding: 15,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: "red",
     alignItems: "center",
+    backgroundColor: "#fff",
   },
   logoutText: {
     color: "red",
